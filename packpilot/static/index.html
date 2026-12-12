@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>PackPilot 仓库工作台</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="mast">
+    <div class="mast-inner">
+      <span class="brand"><i class="brand-mark" aria-hidden="true"></i>PackPilot</span>
+      <nav id="navigation" aria-label="工作入口" hidden>
+        <a href="#work" id="nav-work">打包台</a>
+        <a href="#admin" id="nav-admin">管理后台</a>
+        <a href="#review" id="nav-review">售后查证</a>
+      </nav>
+      <div class="account" id="account" hidden>
+        <span id="account-name"></span>
+        <button id="logout" class="quiet" type="button">退出</button>
+      </div>
+    </div>
+  </header>
+  <main>
+    <p id="global-message" class="notice" role="status" aria-live="polite">正在连接仓库…</p>
+    <section id="login" class="login-view" aria-labelledby="login-title" hidden>
+      <h1 id="login-title">仓库登录</h1>
+      <form id="login-form" class="panel form-stack">
+        <label>账号<input name="username" id="username" required autocomplete="username" autofocus></label>
+        <label>密码<input name="password" id="password" type="password" required autocomplete="current-password"></label>
+        <button class="primary" type="submit">登录</button>
+        <p id="login-message" role="status" hidden></p>
+      </form>
+    </section>
+
+    <section id="work" class="workspace" aria-labelledby="work-title" hidden>
+      <div class="heading">
+        <h1 id="work-title">打包台</h1>
+        <label class="inline-field">工位<select id="work-station"></select></label>
+      </div>
+      <div class="work-panel">
+        <div class="order-head"><span class="caption">当前单号</span><span id="work-state" class="tag">待接单</span></div>
+        <p id="work-order" class="order-value">等待扫码</p>
+        <div class="coverage"><span class="indicator" aria-hidden="true"></span><strong id="work-coverage">录像状态待核实</strong></div>
+        <p id="work-sources" class="source-summary"></p>
+        <form id="scan-form" class="scan-form">
+          <label for="scan-order">扫描或输入下一张面单</label>
+          <div class="scan-row">
+            <input id="scan-order" name="order_no" placeholder="面单单号" autocomplete="off" spellcheck="false" maxlength="200" required>
+            <button id="scan-submit" class="primary" type="submit">确认扫码</button>
+          </div>
+        </form>
+        <p id="work-message" class="work-message" aria-live="polite" role="status">等待扫码。</p>
+        <div class="actions work-actions">
+          <button id="finish" type="button" disabled>结束本单</button>
+          <button id="resume" type="button" hidden>恢复原作业</button>
+        </div>
+        <details id="transfer-panel" hidden>
+          <summary>转到其他工位续作</summary>
+          <form id="transfer-form" class="query-form">
+            <label>可取证的目标工位<select id="transfer-target" required></select></label>
+            <button id="transfer" type="submit">转工位并续作</button>
+          </form>
+        </details>
+      </div>
+      <details class="queue panel">
+        <summary id="queue-title">本机待同步扫码（0）</summary>
+        <ul id="queue-list" class="plain-list"></ul>
+        <button type="button" id="sync">重试同步</button>
+      </details>
+    </section>
+
+    <section id="admin" aria-labelledby="admin-title" hidden>
+      <div class="heading"><h1 id="admin-title">管理后台</h1><button id="admin-refresh" type="button">刷新状态</button></div>
+      <p id="admin-message" class="notice" role="status" hidden></p>
+      <div class="admin-grid">
+        <article class="panel">
+          <h2>工位与受理规则</h2>
+          <label>选择工位<select id="admin-station"></select></label>
+          <form id="station-form" class="form-stack">
+            <div class="fields">
+              <label>工位编号<input id="station-id" required maxlength="80" autocomplete="off"></label>
+              <label>工位名称<input id="station-name" required maxlength="200"></label>
+            </div>
+            <label>接新单时全部确认停录<select id="rule-stopped" required></select></label>
+            <label>接新单时最后一路待核实<select id="rule-unknown" required></select></label>
+            <label>作业中途全部停录<select id="rule-during" required></select></label>
+            <button class="primary" type="submit">保存工位设置</button>
+          </form>
+        </article>
+        <article class="panel">
+          <h2>录像来源</h2>
+          <p class="help">查看来源写入状态，可在当前工位绑定已有来源。</p>
+          <ul id="source-list" class="plain-list"></ul>
+          <details>
+            <summary>添加录像来源</summary>
+            <form id="source-form" class="form-stack">
+              <label>来源编号<input id="source-id" required maxlength="80" autocomplete="off"></label>
+              <label>镜头名称<input id="source-name" required maxlength="200"></label>
+              <label>取流地址<input id="source-uri" required autocomplete="off" spellcheck="false" placeholder="rtsp://camera/stream"></label>
+              <label>工位视角<select id="source-role"><option value="primary">主视角</option><option value="auxiliary">辅助视角</option></select></label>
+              <label>物理镜头编号（可选）<input id="source-camera" maxlength="80" autocomplete="off" placeholder="同一镜头的不同取流地址共用此编号"></label>
+              <button class="primary" type="submit">添加并绑定当前工位</button>
+            </form>
+          </details>
+        </article>
+        <article class="panel">
+          <h2>纠纷查证与保全</h2>
+          <form id="settings-form" class="form-stack">
+            <label>仓库联动规则<select id="link-hold">
+              <option value="false">固定查证与原片保全分别操作</option>
+              <option value="true">固定正式查证时同时申请保全</option>
+            </select></label>
+            <button type="submit">保存仓库设置</button>
+          </form>
+        </article>
+      </div>
+    </section>
+
+    <section id="review" aria-labelledby="review-title" hidden>
+      <div class="heading"><h1 id="review-title">售后查证</h1></div>
+      <p id="review-message" class="notice" role="status" hidden></p>
+      <article class="panel">
+        <div class="switches" aria-label="查询方式">
+          <button type="button" id="by-order" aria-pressed="true">按单号</button>
+          <button type="button" id="by-time" aria-pressed="false">按工位和时间</button>
+        </div>
+        <form id="job-search" class="query-form">
+          <label>面单单号<input id="query-order" required maxlength="200" autocomplete="off" placeholder="扫描或输入单号"></label>
+          <button class="primary" type="submit">查找作业</button>
+        </form>
+        <form id="time-search" class="query-form" hidden>
+          <label>工位<select id="review-station"></select></label>
+          <label>开始时间<input id="time-start" type="datetime-local" required></label>
+          <label>结束时间<input id="time-end" type="datetime-local" required></label>
+          <button class="primary" type="submit">查找录像</button>
+        </form>
+        <ul id="jobs" class="plain-list"></ul>
+      </article>
+      <article id="evidence" class="panel" hidden>
+        <h2 id="evidence-title">录像时间线</h2>
+        <p id="evidence-facts" class="help"></p>
+        <p id="index-status" class="notice" role="status" hidden></p>
+        <details id="job-log" hidden><summary>查看受理与续作记录</summary><ol id="job-events"></ol></details>
+        <div id="media-view" hidden>
+          <h3 id="media-title">查看片段</h3>
+          <div id="media-content"></div>
+          <button type="button" id="close-media">关闭片段</button>
+        </div>
+        <ul id="segments" class="timeline plain-list"></ul>
+        <div id="evidence-actions" hidden>
+          <h3>纠纷记录</h3>
+          <p id="evidence-state" class="notice" role="status"></p>
+          <details id="finding" hidden><summary>查看最近一次固定的记录</summary><p id="finding-note"></p><ul id="finding-rows" class="plain-list"></ul></details>
+          <label>查证说明<textarea id="case-note" rows="2" maxlength="4000"></textarea></label>
+          <div class="actions">
+            <button id="fix" type="button">固定查证结果</button>
+            <button id="hold" type="button">保全引用原片</button>
+          </div>
+        </div>
+      </article>
+    </section>
+    <noscript><p class="notice">请启用浏览器 JavaScript 以使用扫码和录像查询。</p></noscript>
+  </main>
+</body>
+</html>
